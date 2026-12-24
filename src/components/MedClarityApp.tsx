@@ -29,6 +29,16 @@ interface MedClarityAppProps {
   initialEngine: string;
 }
 
+const CUSTOM_DEMO_NOTE = `FOLLOW-UP CLINIC NOTE:
+Triglycerides: 215 mg/dL (Ref: < 150) HIGH
+Potassium: 4.3 mEq/L (Ref: 3.5 - 5.1)
+WBC: 6.4 K/uL (Ref: 4.0 - 11.0)
+Hemoglobin A1c: 6.3 % (Ref: 4.2 - 5.6)
+
+MEDICATIONS:
+- Metformin 500 mg with dinner
+- Lisinopril 10 mg every morning`;
+
 export function MedClarityApp({
   initialAnalysis,
   initialEngine
@@ -49,7 +59,11 @@ export function MedClarityApp({
   const [speaking, setSpeaking] = useState<boolean>(false);
   const [copiedQuestions, setCopiedQuestions] = useState<boolean>(false);
 
-  async function runAnalysis(textToAnalyze: string, level: ReadingLevel) {
+  async function runAnalysis(
+    textToAnalyze: string,
+    level: ReadingLevel,
+    preserveChecks = false
+  ) {
     if (!textToAnalyze.trim()) return;
     setAnalyzing(true);
     setError(null);
@@ -67,8 +81,10 @@ export function MedClarityApp({
       if (!res.ok) throw new Error(data.error || "Analysis failed");
       setAnalysis(data.analysis);
       setEngine(data.engine);
-      setCheckedTasks({});
-      setCheckedQuestions({});
+      if (!preserveChecks) {
+        setCheckedTasks({});
+        setCheckedQuestions({});
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not analyze clinical text");
     } finally {
@@ -81,16 +97,23 @@ export function MedClarityApp({
     if (!sample) return;
     setSelectedSampleId(sample.id);
     setRawText(sample.rawText);
-    runAnalysis(sample.rawText, readingLevel);
+    runAnalysis(sample.rawText, readingLevel, false);
+  }
+
+  function handleLoadCustomDemo() {
+    setSelectedSampleId("custom");
+    setRawText(CUSTOM_DEMO_NOTE);
+    runAnalysis(CUSTOM_DEMO_NOTE, readingLevel, false);
   }
 
   function handleReadingLevelSwitch(nextLevel: ReadingLevel) {
     setReadingLevel(nextLevel);
-    runAnalysis(rawText, nextLevel);
+    runAnalysis(rawText, nextLevel, true);
   }
 
   function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
@@ -98,7 +121,7 @@ export function MedClarityApp({
       if (text.trim().length >= 10) {
         setSelectedSampleId("custom");
         setRawText(text);
-        runAnalysis(text, readingLevel);
+        runAnalysis(text, readingLevel, false);
       }
     };
     reader.readAsText(file);
@@ -173,6 +196,20 @@ ${analysis.redFlags.map((r) => `- ${r}`).join("\n")}
     [analysis.careSchedule, checkedTasks]
   );
 
+  const followUpCount = useMemo(
+    () => analysis.biomarkers.filter((b) => b.status !== "optimal").length,
+    [analysis.biomarkers]
+  );
+
+  const taskProgressPct =
+    analysis.careSchedule.length > 0
+      ? Math.round((completedTasksCount / analysis.careSchedule.length) * 100)
+      : 0;
+
+  const ringCircumference = 2 * Math.PI * 24;
+  const ringOffset =
+    ringCircumference - (analysis.clarityScore / 100) * ringCircumference;
+
   const toneConfig =
     analysis.overallTone === "reassuring"
       ? {
@@ -191,6 +228,16 @@ ${analysis.redFlags.map((r) => `- ${r}`).join("\n")}
 
   return (
     <div className="min-h-screen bg-[#f6f5f0] text-[#142029]">
+      {/* Print-Only Header */}
+      <div className="hidden print:block border-b border-slate-300 px-6 py-4 mb-4">
+        <div className="font-serif text-xl font-bold text-slate-900">
+          MedClarity — Patient Care Summary
+        </div>
+        <div className="text-xs text-slate-500">
+          Educational clarity printout · Always confirm decisions with your licensed clinician
+        </div>
+      </div>
+
       {/* Refined Top Bar */}
       <header className="sticky top-0 z-30 border-b border-[#e6e3da] bg-[#fbfaf7]/90 backdrop-blur-md no-print">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-3.5">
@@ -314,7 +361,7 @@ ${analysis.redFlags.map((r) => `- ${r}`).join("\n")}
                     onClick={() => handleSelectSample(sample.id)}
                     className={`w-full rounded-2xl border p-3 text-left transition ${
                       active
-                        ? "border-teal-600 bg-teal-50/70"
+                        ? "border-teal-600 bg-teal-50/70 shadow-sm"
                         : "border-[#ebe8df] bg-[#faf9f5] hover:border-teal-600/40"
                     }`}
                   >
@@ -338,16 +385,25 @@ ${analysis.redFlags.map((r) => `- ${r}`).join("\n")}
                   <FileText className="h-3.5 w-3.5 text-teal-700" />
                   Clinical Text
                 </span>
-                <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#e2dfd5] bg-[#faf9f5] px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100">
-                  <Upload className="h-3 w-3" />
-                  Load .txt
-                  <input
-                    type="file"
-                    accept=".txt,.md,.csv"
-                    onChange={handleFileUpload}
-                    className="hidden"
-                  />
-                </label>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleLoadCustomDemo}
+                    className="rounded-lg border border-[#e2dfd5] bg-[#faf9f5] px-2.5 py-1 text-[11px] font-medium text-teal-800 hover:bg-teal-50"
+                  >
+                    Try Custom Note
+                  </button>
+                  <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#e2dfd5] bg-[#faf9f5] px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100">
+                    <Upload className="h-3 w-3" />
+                    Load .txt
+                    <input
+                      type="file"
+                      accept=".txt,.md,.csv"
+                      onChange={handleFileUpload}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
               </div>
               <textarea
                 rows={8}
@@ -368,7 +424,7 @@ ${analysis.redFlags.map((r) => `- ${r}`).join("\n")}
 
             <button
               type="button"
-              onClick={() => runAnalysis(rawText, readingLevel)}
+              onClick={() => runAnalysis(rawText, readingLevel, false)}
               disabled={analyzing || rawText.trim().length < 10}
               className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-teal-700 px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-teal-800 disabled:opacity-50 transition"
             >
@@ -387,10 +443,10 @@ ${analysis.redFlags.map((r) => `- ${r}`).join("\n")}
 
         {/* Right Patient-Centered Care Dashboard */}
         <section className="lg:col-span-8 space-y-6">
-          {/* Executive Summary Card */}
+          {/* Executive Summary Hero Card with Clarity SVG Ring */}
           <div className="rounded-3xl border border-[#e6e3da] bg-gradient-to-br from-white via-white to-teal-50/40 p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04),0_12px_28px_-14px_rgba(15,23,42,0.08)]">
             <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="space-y-2 max-w-2xl">
+              <div className="space-y-2 max-w-xl">
                 <div className="flex flex-wrap items-center gap-2">
                   <span
                     className={`rounded-full border px-3 py-0.5 text-[11px] font-semibold ${toneConfig.pill}`}
@@ -409,7 +465,41 @@ ${analysis.redFlags.map((r) => `- ${r}`).join("\n")}
                 </p>
               </div>
 
-              <div className="flex flex-col items-end gap-2 no-print">
+              <div className="flex items-center gap-3 no-print">
+                {/* SVG Clarity Ring */}
+                <div className="relative flex h-16 w-16 items-center justify-center">
+                  <svg className="h-16 w-16 -rotate-90" viewBox="0 0 56 56">
+                    <circle
+                      cx="28"
+                      cy="28"
+                      r="24"
+                      fill="none"
+                      stroke="#e6e3da"
+                      strokeWidth="4"
+                    />
+                    <circle
+                      cx="28"
+                      cy="28"
+                      r="24"
+                      fill="none"
+                      stroke="#0f766e"
+                      strokeWidth="4"
+                      strokeLinecap="round"
+                      strokeDasharray={ringCircumference}
+                      strokeDashoffset={ringOffset}
+                      className="transition-all duration-700"
+                    />
+                  </svg>
+                  <div className="absolute text-center">
+                    <div className="font-mono text-xs font-bold text-teal-800">
+                      {analysis.clarityScore}
+                    </div>
+                    <div className="text-[8px] uppercase tracking-wider text-slate-500">
+                      Clarity
+                    </div>
+                  </div>
+                </div>
+
                 <button
                   type="button"
                   onClick={toggleReadAloud}
@@ -431,9 +521,32 @@ ${analysis.redFlags.map((r) => `- ${r}`).join("\n")}
                     </>
                   )}
                 </button>
-                <span className="font-mono text-[11px] text-slate-500">
-                  Clarity Index: <strong className="text-teal-800">{analysis.clarityScore}/100</strong>
-                </span>
+              </div>
+            </div>
+
+            {/* Editorial Snapshot Strip */}
+            <div className="mt-5 grid grid-cols-3 gap-3 border-t border-[#ece9e1] pt-4 text-xs">
+              <div className="rounded-2xl bg-[#faf9f5] px-3.5 py-2.5 border border-[#ece9e1]">
+                <div className="text-[11px] text-slate-500">Biomarkers Checked</div>
+                <div className="mt-0.5 font-mono text-lg font-bold text-slate-900">
+                  {analysis.biomarkers.length}
+                </div>
+              </div>
+              <div className="rounded-2xl bg-[#faf9f5] px-3.5 py-2.5 border border-[#ece9e1]">
+                <div className="text-[11px] text-slate-500">Needs Follow-Up</div>
+                <div
+                  className={`mt-0.5 font-mono text-lg font-bold ${
+                    followUpCount > 0 ? "text-amber-700" : "text-emerald-700"
+                  }`}
+                >
+                  {followUpCount}
+                </div>
+              </div>
+              <div className="rounded-2xl bg-[#faf9f5] px-3.5 py-2.5 border border-[#ece9e1]">
+                <div className="text-[11px] text-slate-500">Meds &amp; Alerts</div>
+                <div className="mt-0.5 font-mono text-lg font-bold text-teal-800">
+                  {analysis.medications.length + analysis.interactionAlerts.length}
+                </div>
               </div>
             </div>
           </div>
@@ -441,7 +554,7 @@ ${analysis.redFlags.map((r) => `- ${r}`).join("\n")}
           {/* Biomarker Visual Gauges */}
           {analysis.biomarkers.length > 0 && (
             <div className="space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-serif text-lg font-bold text-slate-900">
                   Your Lab Markers Explained ({analysis.biomarkers.length})
                 </h2>
@@ -574,6 +687,13 @@ ${analysis.redFlags.map((r) => `- ${r}`).join("\n")}
                   <span className="font-mono text-xs font-semibold text-teal-700">
                     {completedTasksCount}/{analysis.careSchedule.length}
                   </span>
+                </div>
+
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                  <div
+                    style={{ width: `${taskProgressPct}%` }}
+                    className="h-full rounded-full bg-teal-600 transition-all duration-500"
+                  />
                 </div>
 
                 <div className="space-y-2">

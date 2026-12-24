@@ -180,6 +180,51 @@ export const BIOMARKER_SPECS: BiomarkerRefSpec[] = [
     plainHigh: "Your ALT liver enzyme is elevated above 45 U/L, which can happen with medications, fatty liver, or recent viral stress.",
     detailedNote: "Alanine aminotransferase; hepatocellular marker sensitive to medications, alcohol, or metabolic steatosis.",
     nextStepAbnormal: "Review over-the-counter pain relievers (like acetaminophen) and supplements with your clinician."
+  },
+  {
+    id: "triglycerides",
+    name: "Triglycerides",
+    aliases: [/\btriglycerides?\b/i],
+    unit: "mg/dL",
+    refMin: 0,
+    refMax: 150,
+    scaleMin: 30,
+    scaleMax: 350,
+    plainLow: "Your blood triglycerides are low, which is generally favorable.",
+    plainOptimal: "Your triglycerides (blood fats from meals/sugars) are in the healthy range.",
+    plainHigh: "Your triglycerides are above 150 mg/dL, often linked to refined carbs, alcohol, or sweet drinks.",
+    detailedNote: "Fasting serum triglycerides; <150 mg/dL normal, 150-199 borderline high, >=200 high.",
+    nextStepAbnormal: "Cutting sugary drinks, adding omega-3 rich fish, and brisk walking often lowers triglycerides quickly."
+  },
+  {
+    id: "potassium",
+    name: "Potassium",
+    aliases: [/\bpotassium\b/i, /\bk\+\b/i],
+    unit: "mEq/L",
+    refMin: 3.5,
+    refMax: 5.1,
+    scaleMin: 2.5,
+    scaleMax: 6.2,
+    plainLow: "Your potassium electrolyte level is slightly low, which can cause muscle cramps or fatigue.",
+    plainOptimal: "Your potassium electrolyte balance is steady for nerve and heart rhythm.",
+    plainHigh: "Your potassium level is above 5.1 mEq/L; verify whether the lab draw had hemolysis or check medications.",
+    detailedNote: "Serum potassium; narrow physiologic window (3.5-5.1 mEq/L) important for cardiac conduction.",
+    nextStepAbnormal: "Ask your clinician whether a repeat draw or medication review (e.g., ACE inhibitors/diuretics) is needed."
+  },
+  {
+    id: "wbc",
+    name: "White Blood Cells (WBC)",
+    aliases: [/\bwbc\b/i, /\bwhite blood cell/i],
+    unit: "K/uL",
+    refMin: 4.0,
+    refMax: 11.0,
+    scaleMin: 1.5,
+    scaleMax: 18.0,
+    plainLow: "Your white blood cell count is slightly below average; mild dips can follow viral recovery.",
+    plainOptimal: "Your immune white blood cell count is calm and in the normal range.",
+    plainHigh: "Your white blood cell count is elevated, which commonly happens when your immune system fights infection or inflammation.",
+    detailedNote: "Total leukocyte count (4.0-11.0 K/uL); interpret alongside fever, differential, and clinical exam.",
+    nextStepAbnormal: "Share any recent fevers, sore throat, or healing wounds with your doctor."
   }
 ];
 
@@ -351,6 +396,42 @@ export function extractMedicationsFromText(rawText: string): {
       timing: "Morning",
       purpose: "Rebuilds depleted iron stores (ferritin) and hemoglobin",
       caution: "Take with Vitamin C / orange juice; keep 4 hours apart from thyroid meds, calcium, or coffee."
+    });
+  }
+  if (/metformin/.test(lower)) {
+    medications.push({
+      name: "Metformin",
+      dose: "500 mg",
+      timing: "With Food",
+      purpose: "Improves insulin sensitivity and helps steady blood sugar",
+      caution: "Take with a meal to minimize stomach upset; stay well hydrated."
+    });
+  }
+  if (/lisinopril/.test(lower)) {
+    medications.push({
+      name: "Lisinopril",
+      dose: "10 mg",
+      timing: "Morning",
+      purpose: "Relaxes blood vessels to protect blood pressure and kidneys",
+      caution: "Rise slowly if feeling lightheaded; report a persistent dry cough or swelling."
+    });
+  }
+  if (/levothyroxine|synthroid/.test(lower)) {
+    medications.push({
+      name: "Levothyroxine",
+      dose: "50 mcg",
+      timing: "Morning",
+      purpose: "Replaces missing thyroid hormone to restore energy and metabolism",
+      caution: "Take on an empty stomach with water 30-60 minutes before breakfast; separate 4 hours from iron/calcium."
+    });
+  }
+  if (/omeprazole/.test(lower)) {
+    medications.push({
+      name: "Omeprazole",
+      dose: "20 mg",
+      timing: "Morning",
+      purpose: "Reduces stomach acid to protect the esophagus and stomach lining",
+      caution: "Best taken 30 minutes before your first meal of the day."
     });
   }
 

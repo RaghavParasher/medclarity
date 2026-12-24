@@ -51,3 +51,11 @@ test("analyzeClinicalDocument returns valid structured output across all sample 
     assert.ok(res.analysis.redFlags.length >= 1);
   }
 });
+
+test("Custom clinical note parses Triglycerides, Potassium, WBC, Metformin & Lisinopril", async () => {
+  const custom = `Triglycerides: 215 mg/dL\nPotassium: 4.3 mEq/L\nWBC: 6.4 K/uL\nMetformin 500 mg\nLisinopril 10 mg`;
+  const res = await analyzeClinicalDocument(custom, { readingLevel: "detailed" });
+  assert.equal(res.analysis.biomarkers.length, 3);
+  assert.equal(res.analysis.medications.length, 2);
+  assert.equal(res.analysis.biomarkers.find((b) => b.id === "triglycerides")?.status, "high");
+});
